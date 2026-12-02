@@ -6,6 +6,26 @@ Repositori kolaborasi **Sains Data**, **Informatika Medis**, dan **Informatika**
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
 
+## Dataset & Sumber Data
+
+Proyek ini menggunakan 3 dataset wajah dari Kaggle dengan peran masing-masing dalam pipeline pengenalan wajah (RetinaFace/MTCNN + ArcFace 512-D + MiniFASNet):
+
+| Dataset | Sumber Kaggle | Peran dalam Pipeline |
+| :--- | :--- | :--- |
+| **VGGFace2** | https://www.kaggle.com/datasets/dimarodionov/vggface2 | Training & *fine-tuning* backbone ArcFace (sampel seimbang per identitas, mis. 25 folder × 50 gambar = 1.250 gambar) |
+| **Pins Face Recognition** | https://www.kaggle.com/datasets/hereisburak/pins-face-recognition | Simulasi *operational database* presensi `1:N` (105 identitas pegawai + kelas *unknown*) |
+| **LFW (Labeled Faces in the Wild)** | https://www.kaggle.com/datasets/jessicali9530/lfw-dataset | Kalibrasi threshold *Cosine Similarity* & benchmark verifikasi `1:1` (ROC / EER) |
+
+## Akses & Unduh Dataset (Bucket R2 & Google Drive)
+
+Untuk tim kolaborasi yang ingin langsung mengunduh dataset mentah hasil kurasi tanpa menarik ulang dari Kaggle:
+
+- **Cloudflare R2 (`facelog-bucket`):**
+  - Struktur root bucket berisi `manifest.csv` (tabel indeks `dataset, split, identity_id, filename, relative_path, r2_key, size_bytes`) dan folder identitas (`n000002/`, `n000003/`, dst.).
+  - URL Publik / Manifest: `<R2_PUBLIC_URL>/manifest.csv` *(ganti `<R2_PUBLIC_URL>` dengan domain `r2.dev` atau custom domain publik bucket jika diaktifkan)*.
+- **Google Drive (Arsip `.zip`):**
+  - Folder berbagi: https://drive.google.com/drive/folders/1gso-9y8-nRkdv9V3-u7M25yOJG_je6id?usp=sharing
+
 ## Struktur Folder
 
 ```text
@@ -62,7 +82,11 @@ facelog-model/
    python scripts/pull_data.py --dataset pins
    python scripts/pull_data.py --dataset vggface2
    ```
-3. Proses data mentah dari `dataset/raw/` ke `dataset/processed/` menggunakan `src/data/preprocess.py`.
+3. *(Opsional)* Unggah dataset mentah ke Cloudflare R2 (per folder + `manifest.csv` di root bucket):
+   ```powershell
+   python scripts/upload_r2.py --dataset vggface2 --flat-root --source-subdir train
+   ```
+4. Proses data mentah dari `dataset/raw/` ke `dataset/processed/` menggunakan `src/data/preprocess.py`.
 
 ## Menjalankan dengan Docker (Serving API)
 
