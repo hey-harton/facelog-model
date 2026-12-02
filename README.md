@@ -16,12 +16,11 @@ Proyek ini menggunakan 3 dataset wajah dari Kaggle dengan peran masing-masing da
 | **Pins Face Recognition** | https://www.kaggle.com/datasets/hereisburak/pins-face-recognition | Simulasi *operational database* presensi `1:N` (105 identitas pegawai + kelas *unknown*) |
 | **LFW (Labeled Faces in the Wild)** | https://www.kaggle.com/datasets/jessicali9530/lfw-dataset | Kalibrasi threshold *Cosine Similarity* & benchmark verifikasi `1:1` (ROC / EER) |
 
-## Akses & Unduh Dataset (Cloudflare R2)
+## Akses & Unduh Dataset 
 
 Untuk tim kolaborasi yang ingin langsung mengunduh dataset mentah hasil kurasi tanpa menarik ulang dari Kaggle, dataset tersedia di bucket **Cloudflare R2 (`facelog-bucket`)**:
 
 - **Bucket Explorer (Web):** https://facelog.dataspace.my.id/index.html *(navigasi per folder, filter prefix, preview gambar, dan tombol **Download semua** `.zip`)*
-- **Tabel Manifest (CSV):** https://facelog.dataspace.my.id/manifest.csv
 - **Contoh Akses File Langsung:** `https://facelog.dataspace.my.id/n000002/0001_01.jpg`
 - **Struktur Root Bucket:** berisi `index.html`, `manifest.csv` (kolom `dataset, split, identity_id, filename, relative_path, r2_key, size_bytes`), dan folder identitas (`n000002/`, `n000003/`, dst.).
 
