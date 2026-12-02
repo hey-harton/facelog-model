@@ -11,6 +11,7 @@ import pytest
 import src.data.upload_r2 as r2_mod
 from src.data.upload_r2 import (
     R2UploadConfig,
+    _build_index_html,
     _build_manifest_csv,
     _build_r2_key,
     delete_r2_prefix,
@@ -97,7 +98,7 @@ def test_upload_dataset_to_r2_dry_run_and_mocked_upload(
 
     assert live_res == {"vggface2": {"uploaded": 1, "skipped": 1, "total": 2}}
     assert uploaded_keys == ["raw/vggface2/train/n000002/0002_01.jpg"]
-    assert put_objects == ["raw/vggface2/manifest.csv"]
+    assert put_objects == ["raw/vggface2/manifest.csv", "raw/vggface2/index.html"]
 
 
 def test_upload_dataset_to_r2_flat_root_and_delete_prefix(
@@ -165,3 +166,43 @@ def test_upload_dataset_to_r2_flat_root_and_delete_prefix(
     assert rows[0]["identity_id"] == "n000002"
     assert rows[0]["split"] == "train"
     assert rows[0]["r2_key"] == "n000002/0001_01.jpg"
+
+
+def test_build_index_html_and_index_only_upload(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """_build_index_html renders GCS-style explorer and index_only uploads only index.html."""
+    html_out = _build_index_html("facelog-bucket")
+    assert "facelog-bucket" in html_out
+    assert "Bucket details" in html_out
+    assert "./manifest.csv" in html_out
+    assert "<th>Name</th>" in html_out
+    assert "<th>Storage class</th>" in html_out
+    assert "Configuration" not in html_out
+    assert "Permissions" not in html_out
+    assert ">Cloudflare R2<" in html_out
+    assert ">Public (r2.dev)<" in html_out
+    assert "Download semua" in html_out
+
+    uploaded_puts: list[tuple[str, str]] = []
+
+    class _FakeR2Client:
+        def put_object(self, **kwargs: object) -> None:
+            uploaded_puts.append((str(kwargs["Key"]), str(kwargs["ContentType"])))
+
+    monkeypatch.setattr(r2_mod, "_build_r2_client", lambda _cfg: _FakeR2Client())
+
+    config = R2UploadConfig(
+        account_id="acc123",
+        bucket_name="facelog-bucket",
+        access_key_id="key123",
+        secret_access_key="sec123",
+        prefix="raw",
+        raw_dir=tmp_path,
+    )
+    res = upload_dataset_to_r2(
+        config, dataset_name="vggface2", flat_root=True, index_only=True
+    )
+
+    assert res == {"index": {"uploaded": 1, "skipped": 0, "total": 1}}
+    assert uploaded_puts == [("index.html", "text/html; charset=utf-8")]

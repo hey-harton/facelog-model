@@ -5,6 +5,7 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import csv
 from dataclasses import dataclass
+import html
 import io
 import mimetypes
 import os
@@ -137,6 +138,539 @@ def _build_manifest_csv(
     return buffer.getvalue()
 
 
+_INDEX_HTML_TEMPLATE = """<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bucket details - __BUCKET_NAME__</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface-subtle: #f8f9fa;
+      --border: #dadce0;
+      --text: #202124;
+      --muted: #5f6368;
+      --blue: #1a73e8;
+      --hover: #f1f3f4;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Roboto, "Segoe UI", Arial, sans-serif;
+      font-size: 13px;
+      color: var(--text);
+      background: var(--bg);
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 24px;
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-title {
+      font-size: 18px;
+      font-weight: 400;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .topbar-actions {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+    }
+    .btn-link {
+      color: var(--blue);
+      text-decoration: none;
+      font-weight: 500;
+      cursor: pointer;
+      background: none;
+      border: none;
+      padding: 4px 8px;
+      font-size: 13px;
+      border-radius: 4px;
+    }
+    .btn-link:hover { background: #e8f0fe; }
+    .bucket-header {
+      padding: 16px 24px 12px;
+    }
+    .bucket-name {
+      font-size: 20px;
+      font-weight: 400;
+      margin: 0 0 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .meta-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 28px;
+      color: var(--muted);
+    }
+    .meta-item strong {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text);
+      margin-bottom: 2px;
+    }
+    .tabs {
+      display: flex;
+      gap: 24px;
+      padding: 0 24px;
+      border-bottom: 1px solid var(--border);
+      margin-top: 8px;
+    }
+    .tab {
+      padding: 10px 4px;
+      font-weight: 500;
+      color: var(--muted);
+      border-bottom: 2px solid transparent;
+    }
+    .tab.active {
+      color: var(--blue);
+      border-bottom-color: var(--blue);
+    }
+    .breadcrumbs {
+      padding: 12px 24px 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+    }
+    .crumb {
+      color: var(--blue);
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .crumb:hover { text-decoration: underline; }
+    .crumb.current {
+      color: var(--text);
+      cursor: default;
+      font-weight: 500;
+      text-decoration: none;
+    }
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 24px;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+      gap: 12px;
+    }
+    .filter-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+    }
+    .filter-input {
+      border: none;
+      outline: none;
+      width: 100%;
+      font-size: 13px;
+      color: var(--text);
+    }
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+    thead th {
+      background: var(--surface-subtle);
+      color: var(--muted);
+      font-weight: 500;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    tbody td {
+      padding: 9px 16px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    tbody tr:hover { background: var(--hover); }
+    .name-cell {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .obj-link {
+      color: var(--blue);
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .obj-link:hover { text-decoration: underline; }
+    .icon-folder { color: #5f6368; font-size: 15px; }
+    .icon-file { color: #5f6368; font-size: 14px; }
+    .dl-btn {
+      color: var(--muted);
+      text-decoration: none;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 4px;
+    }
+    .dl-btn:hover { background: #e8f0fe; color: var(--blue); }
+    .status-msg {
+      padding: 24px;
+      color: var(--muted);
+    }
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(32, 33, 36, 0.65);
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 24px;
+    }
+    .modal.open { display: flex; }
+    .modal-card {
+      background: #fff;
+      border-radius: 8px;
+      max-width: 560px;
+      width: 100%;
+      padding: 16px 20px;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.25);
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-weight: 500;
+    }
+    .modal-img {
+      max-width: 100%;
+      max-height: 60vh;
+      display: block;
+      margin: 0 auto 12px;
+      border-radius: 4px;
+      background: var(--surface-subtle);
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-title">Bucket details</div>
+    <div class="topbar-actions">
+      <button class="btn-link" type="button" onclick="loadManifest()">Refresh</button>
+    </div>
+  </header>
+
+  <section class="bucket-header">
+    <h1 class="bucket-name">__BUCKET_NAME__</h1>
+    <div class="meta-grid">
+      <div class="meta-item"><strong>Location</strong>Cloudflare R2</div>
+      <div class="meta-item"><strong>Storage class</strong>Standard</div>
+      <div class="meta-item"><strong>Public access</strong>Public (r2.dev)</div>
+      <div class="meta-item"><strong>Objects</strong><span id="meta-objects">Loading...</span></div>
+      <div class="meta-item"><strong>Total size</strong><span id="meta-size">-</span></div>
+    </div>
+  </section>
+
+  <nav class="tabs">
+    <div class="tab active">Objects</div>
+  </nav>
+
+  <div class="breadcrumbs" id="breadcrumbs"></div>
+
+  <div class="filter-bar">
+    <div class="filter-input-wrap">
+      <span style="color: var(--muted);">Filter:</span>
+      <input id="filter-input" class="filter-input" type="text" placeholder="Filter by name prefix" oninput="renderTable()" />
+    </div>
+    <button class="btn-link" type="button" onclick="clearFilter()">Clear</button>
+    <button id="btn-download-all-bar" class="btn-link" type="button" onclick="downloadAll(true)">Download semua</button>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Size</th>
+          <th>Type</th>
+          <th>Split</th>
+          <th>Storage class</th>
+          <th>Download</th>
+        </tr>
+      </thead>
+      <tbody id="table-body">
+        <tr><td colspan="6" class="status-msg">Loading manifest.csv...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div id="preview-modal" class="modal" onclick="if (event.target === this) closeModal()">
+    <div class="modal-card">
+      <div class="modal-head">
+        <span id="modal-title">Preview</span>
+        <button class="btn-link" type="button" onclick="closeModal()">Close</button>
+      </div>
+      <img id="modal-img" class="modal-img" alt="Preview" />
+      <div style="text-align: right;">
+        <a id="modal-dl" class="btn-link" href="#" download>Download file</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const BUCKET_NAME = "__BUCKET_NAME__";
+    let allRows = [];
+    let currentPrefix = "";
+
+    function formatBytes(bytes) {
+      if (!bytes) return "0 B";
+      const units = ["B", "KB", "MB", "GB"];
+      const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+      return (bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1) + " " + units[i];
+    }
+
+    function guessMime(name) {
+      const lower = name.toLowerCase();
+      if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+      if (lower.endsWith(".png")) return "image/png";
+      if (lower.endsWith(".csv")) return "text/csv";
+      return "application/octet-stream";
+    }
+
+    function parseCsv(text) {
+      const lines = text.trim().split(/\\r?\\n/);
+      if (lines.length < 2) return [];
+      const headers = lines[0].split(",");
+      return lines.slice(1).map((line) => {
+        const cols = line.split(",");
+        const obj = {};
+        headers.forEach((h, idx) => { obj[h.trim()] = (cols[idx] || "").trim(); });
+        obj.size = parseInt(obj.size_bytes || "0", 10) || 0;
+        return obj;
+      });
+    }
+
+    function clearFilter() {
+      document.getElementById("filter-input").value = "";
+      renderTable();
+    }
+
+    function setPrefix(prefix) {
+      currentPrefix = prefix;
+      renderBreadcrumbs();
+      renderTable();
+    }
+
+    function renderBreadcrumbs() {
+      const el = document.getElementById("breadcrumbs");
+      const parts = currentPrefix ? currentPrefix.split("/").filter(Boolean) : [];
+      let html = '<span class="crumb" onclick="setPrefix(\\'\\')">Buckets</span> &rsaquo; ';
+      html += '<span class="' + (parts.length ? 'crumb' : 'crumb current') + '" onclick="setPrefix(\\'\\')">' + BUCKET_NAME + '</span>';
+      let acc = "";
+      parts.forEach((part, idx) => {
+        acc += (acc ? "/" : "") + part;
+        const isLast = idx === parts.length - 1;
+        html += ' &rsaquo; <span class="' + (isLast ? 'crumb current' : 'crumb') + '" onclick="setPrefix(\\'' + acc + '/\\')">' + part + '</span>';
+      });
+      el.innerHTML = html;
+    }
+
+    function openPreview(key, name) {
+      const modal = document.getElementById("preview-modal");
+      document.getElementById("modal-title").textContent = key;
+      document.getElementById("modal-img").src = "./" + key;
+      const dl = document.getElementById("modal-dl");
+      dl.href = "./" + key;
+      dl.download = name;
+      modal.classList.add("open");
+    }
+
+    function closeModal() {
+      document.getElementById("preview-modal").classList.remove("open");
+    }
+
+    function renderTable() {
+      const filterText = document.getElementById("filter-input").value.trim().toLowerCase();
+      const tbody = document.getElementById("table-body");
+      const folders = new Map();
+      const files = [];
+
+      if (!currentPrefix) {
+        files.push({ name: "manifest.csv", key: "manifest.csv", size: 0, type: "text/csv", split: "-" });
+      }
+
+      allRows.forEach((row) => {
+        const key = row.r2_key;
+        if (!key.startsWith(currentPrefix)) return;
+        const rest = key.slice(currentPrefix.length);
+        const slashIdx = rest.indexOf("/");
+        if (slashIdx !== -1) {
+          const folderName = rest.slice(0, slashIdx);
+          const prev = folders.get(folderName) || { count: 0, size: 0, split: row.split || "-" };
+          prev.count += 1;
+          prev.size += row.size;
+          folders.set(folderName, prev);
+        } else if (rest) {
+          files.push({
+            name: rest,
+            key: key,
+            size: row.size,
+            type: guessMime(rest),
+            split: row.split || "-"
+          });
+        }
+      });
+
+      const rowsHtml = [];
+      Array.from(folders.keys()).sort().forEach((folderName) => {
+        if (filterText && !folderName.toLowerCase().includes(filterText)) return;
+        const info = folders.get(folderName);
+        const nextPrefix = currentPrefix + folderName + "/";
+        rowsHtml.push(
+          '<tr>' +
+            '<td><div class="name-cell"><span class="icon-folder">&#128193;</span>' +
+            '<a class="obj-link" href="javascript:void(0)" onclick="setPrefix(\\'' + nextPrefix + '\\')">' + folderName + '/</a></div></td>' +
+            '<td>' + formatBytes(info.size) + ' (' + info.count + ' items)</td>' +
+            '<td>Folder</td>' +
+            '<td>' + info.split + '</td>' +
+            '<td>Standard</td>' +
+            '<td>-</td>' +
+          '</tr>'
+        );
+      });
+
+      files.sort((a, b) => a.name.localeCompare(b.name)).forEach((file) => {
+        if (filterText && !file.name.toLowerCase().includes(filterText)) return;
+        const isImg = file.type.startsWith("image/");
+        const linkAction = isImg
+          ? 'onclick="openPreview(\\'' + file.key + '\\', \\'' + file.name + '\\')" href="javascript:void(0)"'
+          : 'href="./' + file.key + '" download="' + file.name + '"';
+        rowsHtml.push(
+          '<tr>' +
+            '<td><div class="name-cell"><span class="icon-file">&#128196;</span>' +
+            '<a class="obj-link" ' + linkAction + '>' + file.name + '</a></div></td>' +
+            '<td>' + (file.size ? formatBytes(file.size) : "-") + '</td>' +
+            '<td>' + file.type + '</td>' +
+            '<td>' + file.split + '</td>' +
+            '<td>Standard</td>' +
+            '<td><a class="dl-btn" href="./' + file.key + '" download="' + file.name + '" title="Download">&#8595;</a></td>' +
+          '</tr>'
+        );
+      });
+
+      tbody.innerHTML = rowsHtml.length
+        ? rowsHtml.join("")
+        : '<tr><td colspan="6" class="status-msg">No matching objects found.</td></tr>';
+    }
+
+    async function downloadAll(filteredOnly) {
+      if (typeof JSZip === "undefined") {
+        alert("Library JSZip belum termuat. Silakan muat ulang halaman.");
+        return;
+      }
+      const filterText = filteredOnly
+        ? document.getElementById("filter-input").value.trim().toLowerCase()
+        : "";
+      const prefixScope = filteredOnly ? currentPrefix : "";
+      const targets = allRows.filter((row) => {
+        if (prefixScope && !row.r2_key.startsWith(prefixScope)) return false;
+        if (filterText && !row.r2_key.toLowerCase().includes(filterText)) return false;
+        return true;
+      });
+      if (!targets.length) {
+        alert("Tidak ada file yang cocok untuk diunduh.");
+        return;
+      }
+
+      const btn = document.getElementById(
+        filteredOnly ? "btn-download-all-bar" : "btn-download-all-top"
+      );
+      const originalText = btn.textContent;
+      btn.disabled = true;
+
+      try {
+        const zip = new JSZip();
+        let done = 0;
+        const batchSize = 12;
+        for (let i = 0; i < targets.length; i += batchSize) {
+          const batch = targets.slice(i, i + batchSize);
+          await Promise.all(
+            batch.map(async (row) => {
+              const res = await fetch("./" + row.r2_key);
+              if (!res.ok) throw new Error("HTTP " + res.status + " (" + row.r2_key + ")");
+              const blob = await res.blob();
+              zip.file(row.r2_key, blob);
+              done += 1;
+              btn.textContent = "Menyiapkan ZIP (" + done + "/" + targets.length + ")...";
+            })
+          );
+        }
+
+        if (!prefixScope && !filterText) {
+          const manifestRes = await fetch("./manifest.csv");
+          if (manifestRes.ok) {
+            zip.file("manifest.csv", await manifestRes.blob());
+          }
+        }
+
+        btn.textContent = "Membuat file ZIP...";
+        const content = await zip.generateAsync({ type: "blob" });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(content);
+        const scopeLabel = prefixScope
+          ? prefixScope.replace(/\/+$/, "").replace(/\//g, "_")
+          : BUCKET_NAME;
+        link.download = scopeLabel + ".zip";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+      } catch (err) {
+        alert("Gagal mengunduh semua file: " + err.message);
+      } finally {
+        btn.textContent = originalText;
+        btn.disabled = false;
+      }
+    }
+
+    async function loadManifest() {
+      try {
+        const resp = await fetch("./manifest.csv?t=" + Date.now());
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        const text = await resp.text();
+        allRows = parseCsv(text);
+        const totalSize = allRows.reduce((acc, r) => acc + r.size, 0);
+        document.getElementById("meta-objects").textContent = allRows.length + " files";
+        document.getElementById("meta-size").textContent = formatBytes(totalSize);
+        renderBreadcrumbs();
+        renderTable();
+      } catch (err) {
+        document.getElementById("table-body").innerHTML =
+          '<tr><td colspan="6" class="status-msg">Failed to load manifest.csv: ' + err.message + '</td></tr>';
+      }
+    }
+
+    loadManifest();
+  </script>
+</body>
+</html>
+"""
+
+
+def _build_index_html(bucket_name: str) -> str:
+    """Build a static GCS Bucket Details-style explorer page reading ./manifest.csv."""
+    return _INDEX_HTML_TEMPLATE.replace("__BUCKET_NAME__", html.escape(bucket_name))
+
+
 def _build_r2_client(config: R2UploadConfig):
     """Create a boto3 S3 client configured for Cloudflare R2."""
     try:
@@ -234,6 +768,8 @@ def upload_dataset_to_r2(
     upload_manifest: bool = True,
     flat_root: bool = False,
     source_subdir: str = "",
+    upload_index: bool = True,
+    index_only: bool = False,
 ) -> dict[str, dict[str, int]]:
     """Upload populated dataset(s) folder-by-folder to Cloudflare R2.
 
@@ -245,10 +781,36 @@ def upload_dataset_to_r2(
         upload_manifest: When True, also upload manifest.csv.
         flat_root: When True, upload folders & manifest.csv directly at bucket root.
         source_subdir: Optional subdirectory inside dataset/raw/<name>/ (e.g. 'train').
+        upload_index: When True, also upload a GCS-style index.html explorer.
+        index_only: When True, upload only index.html without scanning/uploading data files.
 
     Returns:
         Per-dataset counts: {"uploaded": int, "skipped": int, "total": int}.
     """
+    if index_only:
+        index_key = _build_r2_key(
+            config.prefix,
+            dataset_name if dataset_name != "all" else "vggface2",
+            Path("index.html"),
+            flat_root=flat_root,
+        )
+        if dry_run:
+            print(
+                f"[upload_r2] DRY-RUN index_only=True bucket={config.bucket_name} "
+                f"index_key={index_key}"
+            )
+            return {"index": {"uploaded": 0, "skipped": 0, "total": 1}}
+
+        client = _build_r2_client(config)
+        client.put_object(
+            Bucket=config.bucket_name,
+            Key=index_key,
+            Body=_build_index_html(config.bucket_name).encode("utf-8"),
+            ContentType="text/html; charset=utf-8",
+        )
+        print(f"[upload_r2] OK Uploaded explorer: {index_key}")
+        return {"index": {"uploaded": 1, "skipped": 0, "total": 1}}
+
     selected_dirs = _select_dataset_dirs(config.raw_dir, dataset_name)
     clean_subdir = source_subdir.strip().strip("/")
     populated: list[tuple[str, Path, list[Path]]] = []
@@ -374,6 +936,18 @@ def upload_dataset_to_r2(
                 ContentType="text/csv; charset=utf-8",
             )
             print(f"[upload_r2] Uploaded manifest: {manifest_key}")
+
+        if upload_index:
+            index_key = _build_r2_key(
+                config.prefix, name, Path("index.html"), flat_root=flat_root
+            )
+            client.put_object(
+                Bucket=config.bucket_name,
+                Key=index_key,
+                Body=_build_index_html(config.bucket_name).encode("utf-8"),
+                ContentType="text/html; charset=utf-8",
+            )
+            print(f"[upload_r2] Uploaded explorer: {index_key}")
 
         print(
             f"[upload_r2] OK dataset={name} uploaded={uploaded} "

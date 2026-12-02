@@ -73,6 +73,16 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Skip generating and uploading manifest.csv.",
     )
+    parser.add_argument(
+        "--no-index",
+        action="store_true",
+        help="Skip generating and uploading index.html explorer.",
+    )
+    parser.add_argument(
+        "--index-only",
+        action="store_true",
+        help="Upload only index.html explorer without scanning/uploading data files.",
+    )
     return parser.parse_args()
 
 
@@ -91,6 +101,8 @@ def main() -> int:
         upload_manifest=not args.no_manifest,
         flat_root=args.flat_root,
         source_subdir=args.source_subdir,
+        upload_index=not args.no_index,
+        index_only=args.index_only,
     )
     return 0
 

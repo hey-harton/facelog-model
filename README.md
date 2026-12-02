@@ -16,21 +16,19 @@ Proyek ini menggunakan 3 dataset wajah dari Kaggle dengan peran masing-masing da
 | **Pins Face Recognition** | https://www.kaggle.com/datasets/hereisburak/pins-face-recognition | Simulasi *operational database* presensi `1:N` (105 identitas pegawai + kelas *unknown*) |
 | **LFW (Labeled Faces in the Wild)** | https://www.kaggle.com/datasets/jessicali9530/lfw-dataset | Kalibrasi threshold *Cosine Similarity* & benchmark verifikasi `1:1` (ROC / EER) |
 
-## Akses & Unduh Dataset (Bucket R2 & Google Drive)
+## Akses & Unduh Dataset (Cloudflare R2)
 
-Untuk tim kolaborasi yang ingin langsung mengunduh dataset mentah hasil kurasi tanpa menarik ulang dari Kaggle:
+Untuk tim kolaborasi yang ingin langsung mengunduh dataset mentah hasil kurasi tanpa menarik ulang dari Kaggle, dataset tersedia di bucket **Cloudflare R2 (`facelog-bucket`)**:
 
-- **Cloudflare R2 (`facelog-bucket`):**
-  - Struktur root bucket berisi `manifest.csv` (tabel indeks `dataset, split, identity_id, filename, relative_path, r2_key, size_bytes`) dan folder identitas (`n000002/`, `n000003/`, dst.).
-  - URL Publik / Manifest: `<R2_PUBLIC_URL>/manifest.csv` *(ganti `<R2_PUBLIC_URL>` dengan domain `r2.dev` atau custom domain publik bucket jika diaktifkan)*.
-- **Google Drive (Arsip `.zip`):**
-  - Folder berbagi: https://drive.google.com/drive/folders/1gso-9y8-nRkdv9V3-u7M25yOJG_je6id?usp=sharing
+- **Bucket Explorer (Web):** https://facelog.dataspace.my.id/index.html *(navigasi per folder, filter prefix, preview gambar, dan tombol **Download semua** `.zip`)*
+- **Tabel Manifest (CSV):** https://facelog.dataspace.my.id/manifest.csv
+- **Contoh Akses File Langsung:** `https://facelog.dataspace.my.id/n000002/0001_01.jpg`
+- **Struktur Root Bucket:** berisi `index.html`, `manifest.csv` (kolom `dataset, split, identity_id, filename, relative_path, r2_key, size_bytes`), dan folder identitas (`n000002/`, `n000003/`, dst.).
 
 ## Struktur Folder
 
 ```text
 facelog-model/
-├── .agents/                 # Blueprint, rules, dan dokumentasi agen
 ├── configs/                 # Konfigurasi data & model (YAML)
 ├── dataset/                 # Data mentah, hasil preprocessing, dan daftar split
 │   ├── raw/                 # Data asli hasil penarikan (di-ignore Git)
@@ -40,10 +38,10 @@ facelog-model/
 │   ├── checkpoints/         # Checkpoint selama training (di-ignore Git)
 │   └── exported/            # Model final siap integrasi (.onnx/.tflite, di-ignore Git)
 ├── notebook/                # Notebook eksplorasi & eksperimen
-├── scripts/                 # Script CLI (contoh: pull_data.py)
-├── serving/                 # (Opsional) API inferensi untuk tim aplikasi
+├── scripts/                 # Script CLI (pull_data.py, upload_r2.py, upload_data.py)
+├── serving/                 # API inferensi FastAPI untuk tim aplikasi
 ├── src/                     # Kode Python inti yang modular
-│   ├── data/                # Penarikan data & preprocessing
+│   ├── data/                # Penarikan data, preprocessing & upload R2/Drive
 │   ├── models/              # Wrapper detektor & face embedder
 │   ├── training/            # Pipeline training / fine-tuning
 │   ├── evaluation/          # Metrik evaluasi & benchmark
@@ -51,7 +49,10 @@ facelog-model/
 ├── tests/                   # Unit test & sanity check
 ├── .env.example             # Template kredensial environment
 ├── .gitignore
-└── requirements.txt
+├── Dockerfile
+├── docker-compose.yml
+├── requirements.txt         # Dependensi runtime Docker (serving-only)
+└── requirements-dev.txt     # Dependensi pengembangan & riset lokal
 ```
 
 ## Setup Environment
@@ -76,17 +77,23 @@ facelog-model/
    ```powershell
    python scripts/pull_data.py --dataset lfw --dry-run
    ```
-2. Tarik dataset Kaggle ke `dataset/raw/<nama_dataset>/` (`lfw`, `pins`, `vggface2`, atau `all`):
+2. Tarik dataset Kaggle ke `dataset/raw/<nama_dataset>/`:
    ```powershell
+   python scripts/pull_data.py --dataset vggface2 --max-identities 25 --images-per-identity 50
    python scripts/pull_data.py --dataset lfw
    python scripts/pull_data.py --dataset pins
-   python scripts/pull_data.py --dataset vggface2
    ```
-3. *(Opsional)* Unggah dataset mentah ke Cloudflare R2 (per folder + `manifest.csv` di root bucket):
+3. *(Opsional)* Unggah dataset mentah ke Cloudflare R2 (per folder + `manifest.csv` & `index.html` di root bucket):
    ```powershell
    python scripts/upload_r2.py --dataset vggface2 --flat-root --source-subdir train
+   # Atau perbarui tampilan web explorer saja:
+   python scripts/upload_r2.py --flat-root --index-only
    ```
-4. Proses data mentah dari `dataset/raw/` ke `dataset/processed/` menggunakan `src/data/preprocess.py`.
+4. Jalankan unit test untuk memastikan pipeline data berjalan baik:
+   ```powershell
+   pytest tests/ -v
+   ```
+5. Proses data mentah dari `dataset/raw/` ke `dataset/processed/` menggunakan `src/data/preprocess.py`.
 
 ## Menjalankan dengan Docker (Serving API)
 
