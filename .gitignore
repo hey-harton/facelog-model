@@ -13,8 +13,11 @@ env/
 # Jupyter
 .ipynb_checkpoints/
 
-# Environment variables
+# Environment variables & OAuth secrets
 .env
+client_secret*.json
+credentials.json
+token.json
 
 # Temporary & repomix outputs
 tmp/

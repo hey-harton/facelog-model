@@ -7,5 +7,10 @@ ipykernel>=6.29
 matplotlib>=3.8
 kagglehub>=0.3
 
+# Google Drive upload
+google-api-python-client>=2.120
+google-auth-oauthlib>=1.2
+google-auth-httplib2>=0.2
+
 # Optional: Evaluation & ML utilities
 # scikit-learn>=1.4

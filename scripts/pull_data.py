@@ -33,6 +33,24 @@ def parse_args() -> argparse.Namespace:
         help="Dataset to pull (default: all).",
     )
     parser.add_argument(
+        "--max-images",
+        type=int,
+        default=None,
+        help="Flat limit of images to download per dataset (overrides configs/data.yaml).",
+    )
+    parser.add_argument(
+        "--max-identities",
+        type=int,
+        default=None,
+        help="Maximum number of identity folders to download (e.g. 25 for vggface2).",
+    )
+    parser.add_argument(
+        "--images-per-identity",
+        type=int,
+        default=None,
+        help="Maximum images per identity folder (use 0 to download all images per folder).",
+    )
+    parser.add_argument(
         "--config",
         type=Path,
         default=REPO_ROOT / "configs" / "data.yaml",
@@ -61,6 +79,9 @@ def main() -> int:
         dataset_name=args.dataset,
         dry_run=args.dry_run,
         force=args.force,
+        max_images=args.max_images,
+        max_identities=args.max_identities,
+        images_per_identity=args.images_per_identity,
     )
     return 0
 

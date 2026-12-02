@@ -9,9 +9,12 @@ source:
 
 datasets:
   vggface2:
-    handle: hearfool/vggface2
+    handle: dimarodionov/vggface2
     role: training_finetuning
     subdir: vggface2
+    tree_root: train
+    max_identities: 25
+    images_per_identity: 20
   pins:
     handle: hereisburak/pins-face-recognition
     role: operational_1n_simulation
